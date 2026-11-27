@@ -7,13 +7,23 @@ export class ProductPage {
 
   async openFromCatalogue(product: Product): Promise<void> {
     await this.page.goto('/');
+    // Catalogue images arrive after the cards. Wait for their layout to settle
+    // before clicking a link that can otherwise move during the interaction.
+    await expect(this.page.locator('#tbodyid img').first()).toBeVisible();
+    await expect.poll(() => this.page.locator('#tbodyid img').evaluateAll(images =>
+      images.every(image => (image as HTMLImageElement).complete &&
+        (image as HTMLImageElement).naturalWidth > 0)),
+    { message: 'Catalogue images should finish loading before product selection' }).toBe(true);
+    const link = this.page.getByRole('link', { name: product.name, exact: true });
+    await link.scrollIntoViewIfNeeded();
     // The detail page renders after a separate asynchronous product request.
     const loaded = this.page.waitForResponse(response =>
       new URL(response.url()).pathname === '/view' &&
       response.request().method() === 'POST', { timeout: 20_000 });
     const [response] = await Promise.all([
       loaded,
-      this.page.getByRole('link', { name: product.name, exact: true }).click(),
+      link.click(),
+      this.page.waitForURL(/\/prod\.html\?idp_=\d+$/),
     ]);
     expect(response.ok(), 'Product detail service should load successfully').toBeTruthy();
     await expect(this.page.getByRole('heading', { name: product.name, exact: true }))
