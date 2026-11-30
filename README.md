@@ -84,6 +84,8 @@ GitHub Actions runs on pushes and pull requests to main/master. It installs the 
 
 The implementation at commit `eeff69a8578efee082a226bce498443ae1f6e843` passed strict type checking and all 16 executions locally. Its [GitHub Actions run](https://github.com/abdullah26/rrm-ui-api-automation/actions/runs/46081908640) also passed. For the latest documentation commit, check the [Actions page](https://github.com/abdullah26/rrm-ui-api-automation/actions); historical passing results are not a claim about a later run or future service availability.
 
+Latest verification: [run 46347504673](https://github.com/abdullah26/rrm-ui-api-automation/actions/runs/46347504673) passed type checking and all 12 UI executions. All four API scenarios failed during disposable-user setup because POST /users returned HTTP 503 instead of 201; the scenario bodies were not reached. This is an observed public-service availability failure, not a passing API result. The earlier all-green run remains linked above for comparison. Recheck service availability before rerunning the API suite; assertions have not been relaxed or skipped.
+
 ## Assumptions and boundaries
 
 Targets: [Demoblaze](https://www.demoblaze.com/) and [Contact List](https://thinking-tester-contact-list.herokuapp.com/). API requests follow the service's [published examples](https://documenter.getpostman.com/view/4012288/TzK2bEa8).
