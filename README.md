@@ -1,95 +1,93 @@
-# UI and API automation challenge
+# UI and API Automation Challenge
 
-Playwright and TypeScript coverage for both public demonstration applications: guest shopping on Demoblaze and contact CRUD on Contact List. Eight independent scenarios: four UI and four API. UI scenarios run on Chromium, Firefox and WebKit; API scenarios run once in their own project.
+**Abdullah Irshad | Playwright and TypeScript**
 
-## Install and run
+I completed both challenges: guest shopping on Demoblaze and contact management through the Contact List API. The suite contains eight scenarios: four UI and four API. I selected a small set of positive and negative flows to check data accuracy, successful completion, validation and access without authentication.
 
-Use Node.js 24 LTS and npm. No personal credentials or environment file are needed.
+Start here to install and run the project. The [Test Guide](docs/test-guide.md) explains every scenario, why I selected it, its preconditions, steps, expected results and failure handling.
+
+## Quick start
+
+Requirements: Node.js 24, npm and internet access to the two public demo services. No personal account, credentials or environment file is required.
 
 ```sh
+git clone https://github.com/abdullah26/rrm-ui-api-automation.git
+cd rrm-ui-api-automation
 npm ci
 npx playwright install --with-deps
 npm run typecheck
-npm test
+npm run test:all
 ```
 
-| Command | Purpose |
+`test:all` runs four UI scenarios on Chromium, Firefox and WebKit, plus four API scenarios once: **16 test executions**. The browser installation command also installs required Linux system dependencies and may request elevated privileges on Linux. For API-only review, install the npm dependencies and run `npm run test:api`; browser binaries are not required.
+
+| Command | What it runs |
 | --- | --- |
-| `npm test` | Chromium plus API scenarios |
-| `npm run test:all` | All three UI browsers plus API: 16 executions |
-| `npm run test:api` | API only; no browser needed |
-| `npm run test:chromium` | Chromium UI only |
-| `npm run test:headed` | Watch Chromium UI |
-| `npm run test:ui` | Interactive UI runner |
-| `npm run typecheck` | Strict TypeScript checks, no generated JavaScript |
-| `npm run report` | Open HTML report from the last run |
-| `npm test -- --grep UI-02` | Run one named scenario |
+| `npm test` | Chromium UI and API: eight executions |
+| `npm run test:all` | All three UI browsers and API: 16 executions |
+| `npm run test:api` | Four API scenarios only |
+| `npm run test:chromium` | Four Chromium UI scenarios |
+| `npm run test:headed` | Chromium UI with a visible browser |
+| `npm run test:ui` | Playwright interactive runner, Chromium project |
+| `npm test -- --grep UI-03` | Purchase scenario on Chromium |
+| `npm run typecheck` | Strict TypeScript checks without generating JavaScript |
+| `npm run report` | Open the HTML report from the most recent run |
 
-A normal Playwright installation locates its browser cache automatically. A restricted process environment with a different user profile may require PLAYWRIGHT_BROWSERS_PATH pointing to the installed cache; no machine-specific path is hard-coded here.
+## How the framework works
 
-## Scenarios
+I used Playwright for both browser and HTTP testing so the two challenges share one runner, assertion library and reporting system. TypeScript defines the input shapes and catches incorrect calls. Playwright transforms TypeScript to run it; `npm run typecheck` performs the separate compiler check.
 
-See [full scenario specifications](docs/test-scenarios.md) for intent, preconditions, explicit steps, expected results, error handling and cleanup.
+**UI:** Playwright creates an isolated browser context for each test. The `shop` fixture supplies ProductPage, CartPage and CheckoutPage objects sharing that test's page. A `beforeEach` hook independently adds one product and checks the setup. The scenario then verifies its business outcome. Fixture teardown removes any remaining cart items.
 
-| ID | Scenario |
-| --- | --- |
-| UI-01 | Product identity, individual price and total survive adding to cart |
-| UI-02 | Removing the item leaves an empty cart |
-| UI-03 | Demo purchase confirmation has correct amount, customer and order ID |
-| UI-04 | Missing required checkout details are rejected |
-| API-01 | Create, read, replace and delete a contact, verifying persisted state |
-| API-02 | Partial update preserves unchanged fields |
-| API-03 | Missing required last name is rejected without creating a record |
-| API-04 | Unauthenticated reads are rejected without changing owner data |
+**API:** The `contacts` fixture creates a unique disposable user and gets its bearer token. ContactsClient uses that token for contact requests; tests assert the returned status, data and persisted state. Teardown removes owned contacts and attempts account deletion. The raw request fixture has no global token, allowing the missing-token test to make unauthenticated calls.
 
-## Structure
+Page objects keep UI selectors and actions together. The API client keeps endpoint and authorization details together. Business assertions remain visible in the scenario files, with focused readiness checks in the page objects. I avoided a generic base class or extra framework dependencies for this scope.
 
 ```text
-api/ContactsClient.ts          Authenticated HTTP operations
-pages/                        Product, cart and checkout page objects
-support/fixtures.ts           UI object setup and guest-cart cleanup
-support/api-fixtures.ts       Disposable API account setup and cleanup
-support/dialog.ts             Alert synchronization
-support/test-data.ts          Typed synthetic UI inputs
-tests/shopping.spec.ts         UI journeys and business assertions
-tests/api/contacts.spec.ts     API scenarios and business assertions
-docs/test-scenarios.md         Scenario specifications and requirement mapping
-docs/design-decisions.md       Choices, limitations and extension points
-playwright.config.ts          Execution and UI/API project separation
-tsconfig.json                 Strict type checking
-.github/workflows/            CI checks and report retention
+pages/                       Product, cart and checkout interactions
+api/ContactsClient.ts        Typed contact requests and bearer header
+support/fixtures.ts          UI setup objects and cart cleanup
+support/api-fixtures.ts      Disposable API user, test data and cleanup
+support/dialog.ts            Listen for and accept browser alerts
+support/test-data.ts         Synthetic UI product and customer inputs
+tests/shopping.spec.ts       Four UI scenarios
+tests/api/contacts.spec.ts   Four API scenarios
+docs/test-guide.md           Scenario specifications and selection rationale
+playwright.config.ts        Projects, targets, timeouts and reporting
+.github/workflows/           GitHub Actions checks
 ```
 
-[Design decisions](docs/design-decisions.md) explain why this small framework uses page objects, fixtures and an API client without a generic inheritance hierarchy or additional schema dependencies.
+## Coverage at a glance
 
-## Isolation and cleanup
+| ID | Outcome checked |
+| --- | --- |
+| UI-01 | Correct product, line price and cart total |
+| UI-02 | Item removal and empty-cart total |
+| UI-03 | Purchase confirmation, customer, amount, numeric ID and cleared cart |
+| UI-04 | Empty checkout rejected; cart preserved |
+| API-01 | Create, read, replace and delete, including persisted state |
+| API-02 | PATCH changes one field and preserves the others |
+| API-03 | Empty required last name rejected without saving a contact |
+| API-04 | Missing-token list/detail reads rejected; owner data unchanged |
 
-Each UI test receives a fresh browser context and independently creates its own guest-cart item. Teardown removes remaining rows in only that session, and Playwright closes the context. Tests do not depend on execution order.
+## Results and troubleshooting
 
-Each API scenario registers a unique disposable example.com account with a runtime-generated password. The returned bearer token is used only for that account's requests. Teardown removes remaining owned contacts, then attempts user deletion even if contact cleanup fails. Cleanup failure is attached; it fails an otherwise passing test without hiding an original failure. A process crash or network outage can prevent cleanup.
+The terminal shows named test steps; the HTML report gives scenario results. UI failures retain traces and screenshots, including a screenshot before teardown navigates away. Open the report with `npm run report` to inspect a failed step and its attachments.
 
-## Failure investigation
+The suite uses bounded waits, one worker and zero automatic test retries. Catalogue readiness and product/cart response waits handle asynchronous loading without fixed sleeps. A failure should be investigated rather than hidden by repeated clicks or retries. API tracing is disabled because traces can capture temporary passwords and bearer tokens; those values are not deliberately logged.
 
-Wrong results fail assertions. There are no fixed sleeps, automatic test retries, unconditional force-clicks or mocked endpoints. Named steps identify the failed part of the journey. UI failures retain traces/screenshots, including a screenshot before cleanup changes the page. Inspect these with `npm run report`.
+Cleanup failures are attached to the result and fail an otherwise successful test without replacing an existing test failure. A network outage or terminated process can still prevent cleanup. If a run fails, first check the failing step, public-service availability and whether the observed application behaviour changed.
 
-API tracing is disabled to avoid recording temporary passwords and bearer tokens. Registration bodies and authorization values are not logged. API failures retain named steps and status/body assertions. Generated reports, results, logs, authentication files, dependencies and environment files are ignored by Git. Review diagnostic artifacts before sharing them.
+## Continuous integration
 
-## CI
+GitHub Actions runs on pushes and pull requests to main/master. It installs the locked npm dependencies and browser binaries on Ubuntu with Node.js 24, checks types and runs all 16 executions. Reports and test results are retained for seven days, including after test failures unless the workflow is cancelled.
 
-GitHub Actions installs locked dependencies and browsers on Ubuntu with Node.js 24, runs strict type checking, then all UI/API projects. Reports are retained for seven days. Check the Actions result for the actual commit: local passing results alone do not prove CI passed. GitHub may require the owner to approve the first workflow run.
+The implementation at commit `eeff69a8578efee082a226bce498443ae1f6e843` passed strict type checking and all 16 executions locally. Its [GitHub Actions run](https://github.com/abdullah26/rrm-ui-api-automation/actions/runs/46081908640) also passed. For the latest documentation commit, check the [Actions page](https://github.com/abdullah26/rrm-ui-api-automation/actions); historical passing results are not a claim about a later run or future service availability.
 
-## Scope and limitations
+## Assumptions and boundaries
 
-These are public demo services and may be unavailable or reset data. UI expectations such as the $360 price, blank empty total and validation text are observed behavior because a detailed business specification was not supplied. Successful demo checkout does not prove real payment processing or fulfillment.
+Targets: [Demoblaze](https://www.demoblaze.com/) and [Contact List](https://thinking-tester-contact-list.herokuapp.com/). API requests follow the service's [published examples](https://documenter.getpostman.com/view/4012288/TzK2bEa8).
 
-Cart loading waits for POST /viewcart and checks its Items array before checking rendered rows. This deliberately couples synchronization to that endpoint and schema. Direct cart navigation bypasses navigation-bar Cart-link coverage. Cart columns use indexes; stable IDs scope totals and modal fields. See design notes for these maintenance tradeoffs.
+These are shared public demo services. The product price, empty-cart display, checkout validation text and API error responses are explicit observed expectations, rather than an invented business specification. The purchase uses synthetic customer details and non-real card text; it does not verify real payment processing or fulfilment. Important implementation tradeoffs and untested areas are listed in the Test Guide.
 
-Multiple-product totals, persistence after reload, separately missing each checkout field, UI authentication, accessibility, performance, malformed contact IDs and cross-account authorization boundaries remain outside scope.
-
-Positive endpoint examples follow the [published API documentation](https://documenter.getpostman.com/view/4012288/TzK2bEa8). Deleted-contact 404, missing-field 400 and missing-token 401 are verified observed expectations where the docs do not provide a full error contract. Targets: [Demoblaze](https://www.demoblaze.com/) and [Contact List](https://thinking-tester-contact-list.herokuapp.com/).
-
-## AI assistance
-
-AI assisted with scenario design, implementation, documentation and debugging under permission provided for this technical challenge. The candidate should review the code and explain its decisions and limitations in the technical discussion. Permission for this challenge does not extend to unrelated assessments.
-
-Only synthetic data belongs here. Do not add the confidential assignment PDF, private correspondence, personal credentials or real payment data.
+AI tools assisted with design, implementation, debugging and documentation under the permission provided for this technical challenge. The code and its tradeoffs remain the subject of the technical walkthrough. No confidential assignment document, private correspondence, personal credentials or real payment data is included. Generated reports, dependencies and environment files are excluded from Git; diagnostic artifacts should be reviewed before sharing.
